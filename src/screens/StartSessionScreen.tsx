@@ -81,8 +81,11 @@ export function StartSessionScreen() {
     const last = subjects.find(s => String(s.id) === settings.last_subject_id);
     return last?.id ?? subjects[0]?.id ?? null;
   });
-  const [activity, setActivity] = useState(route.params?.activity ?? 'study');
-  const [activityName, setActivityName] = useState(activityInfo(route.params?.activity ?? 'study').label);
+  const initialActivity =
+    route.params?.activity ??
+    (settings.user_mode === 'general' && !route.params?.subjectId && subjects.length === 0 ? 'deep_work' : 'study');
+  const [activity, setActivity] = useState(initialActivity);
+  const [activityName, setActivityName] = useState(activityInfo(initialActivity).label);
   const isStudy = activity === 'study';
   const presets = isStudy ? DURATION_PRESETS : durationPresets(activity);
   const [mode, setMode] = useState<SessionMode>('normal');

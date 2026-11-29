@@ -2,6 +2,7 @@ import { query, run } from '.';
 
 // Key/value settings table. Values are strings; typed accessors live in useSettings().
 export const SETTING_DEFAULTS = {
+  user_mode: 'konkur', // konkur | general
   exam_date: '', // epoch ms of the exam day, '' = not set
   exam_countdown_hidden: '0',
   field: '', // riazi | tajrobi | ensani | honar | zaban | other

@@ -18,20 +18,37 @@ const INTRO: { icon: IconName; tag: string; title: string; text: string }[] = [
   {
     icon: 'lock',
     tag: '۷ روز همه‌ی امکانات رایگان',
-    title: 'کنکور، میدان تمرکز عمیق است',
-    text: 'در زمان مطالعه اینستاگرام و تلگرام و بازی‌ها قفل می‌شوند. تماس و پیامک همیشه بازند.',
+    title: 'تمرکز عمیق، بدون حواس‌پرتی',
+    text: 'در زمان مطالعه یا کار عمیق، اینستاگرام و تلگرام و بازی‌ها قفل می‌شوند. تماس و پیامک همیشه بازند.',
   },
   {
     icon: 'timer',
     tag: 'ثبت خودکار',
-    title: 'ساعت مطالعه‌ات خودش ثبت می‌شود',
-    text: 'هر جلسه با درسش ذخیره می‌شود و می‌بینی امروز و این هفته چقدر خواندی.',
+    title: 'ساعت تمرکزت خودش ثبت می‌شود',
+    text: 'هر جلسه با موضوعش ذخیره می‌شود و می‌بینی امروز و این هفته چقدر زمان گذاشتی.',
   },
   {
     icon: 'calendar',
     tag: 'همه‌چیز روی گوشی خودت',
-    title: 'روزهای مانده تا کنکور',
-    text: 'شمارش معکوس همیشه جلوی چشمت است. هیچ داده‌ای از گوشی بیرون نمی‌رود.',
+    title: 'برنامه‌ریزی و هدف روزانه',
+    text: 'برای کنکور یا هر هدف دیگری، برنامه‌ی هفتگی و گزارش پیشرفت همیشه جلوی چشمت است. هیچ داده‌ای از گوشی بیرون نمی‌رود.',
+  },
+];
+
+type UserMode = 'konkur' | 'general';
+
+const MODE_CARDS: { id: UserMode; icon: IconName; title: string; hint: string }[] = [
+  {
+    id: 'konkur',
+    icon: 'school',
+    title: 'کنکوری هستم',
+    hint: 'انتخاب رشته، درس‌های تخصصی، شمارش معکوس تا روز کنکور و آمار تست',
+  },
+  {
+    id: 'general',
+    icon: 'work',
+    title: 'کنکوری نیستم (تمرکز عمومی)',
+    hint: 'تمرکز برای درس، دانشگاه، کار عمیق، کتاب خواندن یا دوری از گوشی',
   },
 ];
 
@@ -44,27 +61,38 @@ const FIELD_CARDS: { id: Field; letter: string; title: string; hint: string }[] 
   { id: 'other', letter: 'س', title: 'سایر', hint: 'درس‌هایت را خودت می‌سازی' },
 ];
 
-const SETUP_STEPS = 3; // field, exam date, daily goal
-
 export function OnboardingScreen() {
   const nav = useNav();
   const { setSetting, reloadSubjects } = useApp();
   const { colors } = useTheme();
   const s = useStyles();
   const [step, setStep] = useState(0);
+  const [userMode, setUserMode] = useState<UserMode | null>(null);
   const [field, setField] = useState<Field | null>(null);
   const [exam, setExam] = useState<number | null>(null);
   const [goal, setGoal] = useState(240);
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const isGeneral = userMode === 'general';
+  const totalSetupSteps = isGeneral ? 2 : 4;
+
   const finish = async () => {
-    if (!field) return;
+    if (!userMode) return;
+    if (userMode === 'konkur' && !field) return;
     setBusy(true);
-    await setSetting('field', field);
-    if (exam) await setSetting('exam_date', String(exam));
+    await setSetting('user_mode', userMode);
     await setSetting('daily_goal_minutes', String(goal));
-    await seedSubjects(field);
+    if (userMode === 'konkur' && field) {
+      await setSetting('field', field);
+      await setSetting('exam_countdown_hidden', '0');
+      if (exam) await setSetting('exam_date', String(exam));
+      await seedSubjects(field);
+    } else {
+      await setSetting('field', '');
+      await setSetting('exam_date', '');
+      await setSetting('exam_countdown_hidden', '1');
+    }
     await reloadSubjects();
     setBusy(false);
     nav.navigate('Permissions', { flow: 'onboarding' });
@@ -113,10 +141,10 @@ export function OnboardingScreen() {
     );
   }
 
-  const setup = step - INTRO.length; // 0 field, 1 exam, 2 goal
+  const setup = step - INTRO.length; // 0 mode; konkur: 1 field, 2 exam, 3 goal; general: 1 goal
   const header = (
     <Row style={{ justifyContent: 'space-between' }}>
-      <Pill label={`گام ${toFaDigits(setup + 1)} از ${toFaDigits(SETUP_STEPS)}`} tone="primary" dot={colors.primary} />
+      <Pill label={`گام ${toFaDigits(setup + 1)} از ${toFaDigits(totalSetupSteps)}`} tone="primary" dot={colors.primary} />
       {setup > 0 && (
         <Pressable onPress={() => setStep(step - 1)} hitSlop={12} accessibilityLabel="قبلی">
           <Icon name="back" color={colors.textMuted} />
@@ -126,6 +154,49 @@ export function OnboardingScreen() {
   );
 
   if (setup === 0) {
+    return (
+      <Screen footer={<Button title="بعدی" size="lg" disabled={!userMode} onPress={() => setStep(step + 1)} />}>
+        {header}
+        <AppText variant="title" style={s.headline}>
+          برای چه هدفی از تمرکز استفاده می‌کنی؟
+        </AppText>
+        <AppText muted>مسیرت بر اساس انتخابت تنظیم می‌شود؛ بعداً در تنظیمات قابل تغییر است.</AppText>
+        <View style={{ gap: spacing.sm + 4 }}>
+          {MODE_CARDS.map(m => {
+            const on = userMode === m.id;
+            return (
+              <Pressable
+                key={m.id}
+                onPress={() => {
+                  setUserMode(m.id);
+                  setGoal(m.id === 'general' ? 120 : 240);
+                }}
+                accessibilityState={{ selected: on }}
+                style={[s.modeCard, on && s.fieldCardOn]}
+              >
+                <Row gap={spacing.md} style={{ alignItems: 'center' }}>
+                  <IconBadge name={m.icon} size={44} tone={m.id === 'konkur' ? 'primary' : 'cyan'} />
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <AppText weight="bold" variant="subtitle">
+                      {m.title}
+                    </AppText>
+                    <AppText variant="caption" muted>
+                      {m.hint}
+                    </AppText>
+                  </View>
+                  <View style={[s.radio, on && { borderColor: colors.primaryDeep }]}>
+                    {on && <Icon name="check" size={14} color={colors.primaryDeep} />}
+                  </View>
+                </Row>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Screen>
+    );
+  }
+
+  if (!isGeneral && setup === 1) {
     return (
       <Screen footer={<Button title="بعدی" size="lg" disabled={!field} onPress={() => setStep(step + 1)} />}>
         {header}
@@ -167,7 +238,7 @@ export function OnboardingScreen() {
     );
   }
 
-  if (setup === 1) {
+  if (!isGeneral && setup === 2) {
     return (
       <Screen
         footer={
@@ -212,7 +283,7 @@ export function OnboardingScreen() {
     <Screen footer={<Button title="ادامه و تنظیم دسترسی‌ها" size="lg" loading={busy} onPress={finish} />}>
       {header}
       <AppText variant="title" style={s.headline}>
-        روزانه چند ساعت مطالعه می‌خواهی؟
+        {isGeneral ? 'روزانه چند ساعت تمرکز می‌خواهی؟' : 'روزانه چند ساعت مطالعه می‌خواهی؟'}
       </AppText>
       <AppText muted>هدف منطقی بگذار؛ پیوستگی از شدت مهم‌تر است.</AppText>
       <Card>
@@ -259,6 +330,14 @@ const useStyles = makeStyles(c => ({
     borderColor: c.border,
     padding: spacing.md,
     gap: 6,
+    boxShadow: c.shadow,
+  },
+  modeCard: {
+    backgroundColor: c.surface,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: c.border,
+    padding: spacing.md,
     boxShadow: c.shadow,
   },
   fieldCardOn: { borderColor: c.primaryDeep, backgroundColor: c.surfaceAlt },

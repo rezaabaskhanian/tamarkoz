@@ -41,7 +41,9 @@ export function SettingsScreen() {
   const strictNow = active?.mode === 'strict';
 
   const [examPicker, setExamPicker] = useState(false);
+  const [modeSheet, setModeSheet] = useState(false);
   const [fieldSheet, setFieldSheet] = useState(false);
+  const isGeneral = settings.user_mode === 'general';
   const [goalSheet, setGoalSheet] = useState(false);
   const [reminderSheet, setReminderSheet] = useState(false);
   const [motivationSheet, setMotivationSheet] = useState(false);
@@ -113,27 +115,39 @@ export function SettingsScreen() {
         />
       </Card>
 
-      <SectionTitle>کنکور</SectionTitle>
-      <Card>
-        <ListItem title="تاریخ کنکور"
-          icon="calendar"
-          iconTone="cyan" subtitle={exam ? formatJalaliDate(exam) : 'تعیین نشده'} onPress={() => setExamPicker(true)} />
-        <Divider />
-        <ListItem title="رشته"
-          icon="book"
-          iconTone="orange" subtitle={fieldLabel} onPress={() => setFieldSheet(true)} />
-        {settings.exam_countdown_hidden === '1' && (
-          <>
+      {!isGeneral && (
+        <>
+          <SectionTitle>کنکور</SectionTitle>
+          <Card>
+            <ListItem title="تاریخ کنکور"
+              icon="calendar"
+              iconTone="cyan" subtitle={exam ? formatJalaliDate(exam) : 'تعیین نشده'} onPress={() => setExamPicker(true)} />
             <Divider />
-            <ListItem title="نمایش دوباره‌ی شمارش معکوس"
-          icon="calendar"
-          iconTone="cyan" onPress={() => setSetting('exam_countdown_hidden', '0')} />
-          </>
-        )}
-      </Card>
+            <ListItem title="رشته"
+              icon="book"
+              iconTone="orange" subtitle={fieldLabel} onPress={() => setFieldSheet(true)} />
+            {settings.exam_countdown_hidden === '1' && (
+              <>
+                <Divider />
+                <ListItem title="نمایش دوباره‌ی شمارش معکوس"
+                  icon="calendar"
+                  iconTone="cyan" onPress={() => setSetting('exam_countdown_hidden', '0')} />
+              </>
+            )}
+          </Card>
+        </>
+      )}
 
-      <SectionTitle>مطالعه</SectionTitle>
+      <SectionTitle>{isGeneral ? 'تمرکز و مطالعه' : 'مطالعه'}</SectionTitle>
       <Card>
+        <ListItem
+          title="مسیر استفاده"
+          icon={isGeneral ? 'work' : 'school'}
+          iconTone="primary"
+          subtitle={isGeneral ? 'عمومی (غیرکنکوری)' : 'کنکوری'}
+          onPress={() => setModeSheet(true)}
+        />
+        <Divider />
         <ListItem title="درس‌ها"
           icon="book"
           iconTone="orange" subtitle={`${toFaDigits(subjects.length)} درس`} onPress={() => nav.navigate('Subjects')} />
@@ -343,6 +357,32 @@ export function SettingsScreen() {
       />
 
       <MotivationSheet visible={motivationSheet} onClose={() => setMotivationSheet(false)} />
+
+      <Sheet visible={modeSheet} onClose={() => setModeSheet(false)} title="مسیر استفاده">
+        <Row style={{ flexWrap: 'wrap' }}>
+          <Chip
+            label="کنکوری"
+            selected={!isGeneral}
+            onPress={() => {
+              setSetting('user_mode', 'konkur');
+              setSetting('exam_countdown_hidden', '0');
+              setModeSheet(false);
+            }}
+          />
+          <Chip
+            label="عمومی (غیرکنکوری)"
+            selected={isGeneral}
+            onPress={() => {
+              setSetting('user_mode', 'general');
+              setSetting('exam_countdown_hidden', '1');
+              setModeSheet(false);
+            }}
+          />
+        </Row>
+        <AppText variant="caption" muted>
+          در مسیر عمومی، بخش‌های کنکور (رشته، شمارش معکوس و آمار تست) پنهان می‌شوند.
+        </AppText>
+      </Sheet>
 
       <Sheet visible={fieldSheet} onClose={() => setFieldSheet(false)} title="رشته">
         <Row style={{ flexWrap: 'wrap' }}>

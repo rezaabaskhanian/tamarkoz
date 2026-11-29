@@ -284,7 +284,7 @@ export function SummaryScreen() {
         <AppText muted center>
           جلسه‌ی کمتر از یک دقیقه ثبت نمی‌شود.
         </AppText>
-      ) : !isStudy ? null : (
+      ) : !isStudy || settings.user_mode === 'general' ? null : (
         <Card>
           <CardTitle title="چند تا تست زدی؟" subtitle="اختیاری · جمع هفتگی در گزارش می‌آید" icon="edit" />
           <Stepper

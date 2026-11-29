@@ -25,8 +25,9 @@ const minutes = (sec: number) => Math.round(sec / 60);
 export function buildReportPdf(r: PeriodReport, kind: 'week' | 'month', settings: Settings) {
   const days = r.perDay.length;
   const studiedDays = r.perDay.filter(x => x >= 60).length;
-  const field = FIELDS.find(f => f.id === settings.field)?.label;
-  const exam = Number(settings.exam_date) || 0;
+  const isGeneral = settings.user_mode === 'general';
+  const field = !isGeneral ? FIELDS.find(f => f.id === settings.field)?.label : undefined;
+  const exam = !isGeneral ? Number(settings.exam_date) || 0 : 0;
   const left = exam ? daysBetween(Date.now(), exam) : -1;
   const { jy, jm } = toJalali(r.from);
 

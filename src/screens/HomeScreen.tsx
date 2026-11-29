@@ -54,7 +54,8 @@ export function HomeScreen() {
       ? Math.floor(active.studiedMs / 1000)
       : 0;
   const totalMin = Math.floor((todaySec + liveSec) / 60);
-  const field = FIELDS.find(f => f.id === settings.field)?.label;
+  const isGeneral = settings.user_mode === 'general';
+  const field = !isGeneral ? FIELDS.find(f => f.id === settings.field)?.label : undefined;
   const upcomingDays = upcoming ? daysBetween(now, upcoming.at) : 0;
   const goalPct = goal > 0 ? Math.min(100, Math.round((totalMin / goal) * 100)) : 0;
   const hour = new Date(now).getHours();
@@ -100,7 +101,7 @@ export function HomeScreen() {
         />
       )}
 
-      <Countdown now={now} />
+      {!isGeneral && <Countdown now={now} />}
 
       <MotivationCard />
 
