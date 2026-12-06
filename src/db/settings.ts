@@ -1,4 +1,4 @@
-import { query, run } from '.';
+import { getDb, query, run } from '.';
 
 // Key/value settings table. Values are strings; typed accessors live in useSettings().
 export const SETTING_DEFAULTS = {
@@ -45,4 +45,18 @@ export async function saveSetting(key: SettingKey, value: string) {
     'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
     [key, value],
   );
+}
+
+/** Saves multiple settings in a single SQLite transaction. */
+export async function saveSettings(patch: Partial<Settings>) {
+  const entries = Object.entries(patch).filter((e): e is [SettingKey, string] => e[1] !== undefined);
+  if (entries.length === 0) return;
+  await getDb().transaction(async tx => {
+    for (const [key, value] of entries) {
+      await tx.execute(
+        'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        [key, value],
+      );
+    }
+  });
 }

@@ -9,9 +9,10 @@ export const PLANS: Plan[] = [
 ];
 
 /** Every new install gets all paid features free for this many days. */
-export const TRIAL_DAYS = 7;
+export const TRIAL_DAYS = 3;
 
-export const FREE_BLOCKED_APPS_LIMIT = 3;
+export const FREE_BLOCKED_APPS_LIMIT = 1;
+export const FREE_MAX_SESSION_MINUTES = 25;
 export const DURATION_PRESETS = [25, 45, 60, 90, 120];
 export const MIN_SESSION_MINUTES = 5;
 export const MAX_SESSION_MINUTES = 480;

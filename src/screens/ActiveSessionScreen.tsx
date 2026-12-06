@@ -30,6 +30,12 @@ const QUOTES = [
   'گوشی صبر می‌کند؛ کنکور نه.',
 ];
 
+const GENERAL_QUOTES = [
+  'هدف تو ارزش این تلاش را دارد؛ تمرکزت را حفظ کن.',
+  'هر دقیقه‌ی تمرکز، یک قدم نزدیک‌تر به هدفت.',
+  'گوشی صبر می‌کند؛ وقت تو نه.',
+];
+
 export function ActiveSessionScreen() {
   const nav = useNav();
   const route = useRoute<RouteProp<RootStackParamList, 'ActiveSession'>>();
@@ -133,9 +139,10 @@ export function ActiveSessionScreen() {
   const percent = Math.round(progress * 100);
   const endsAt = Date.now() + active.remainingMs;
   const ringColor = onBreak ? colors.success : strict ? colors.strict : colors.primary;
+  const quotePool = settings.user_mode === 'general' ? GENERAL_QUOTES : QUOTES;
   const quote = settings.motivation.trim()
     ? `یادت هست چرا؟ «${settings.motivation.trim()}»`
-    : QUOTES[active.id.charCodeAt(0) % QUOTES.length];
+    : quotePool[active.id.charCodeAt(0) % quotePool.length];
   const isStudy = !active.activity || active.activity === 'study';
   const isRest = active.activity === 'rest';
   const deepWork = isStudy || active.activity === 'deep_work';

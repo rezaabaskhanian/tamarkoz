@@ -18,7 +18,7 @@ export type ActivityInfo = {
 export const BUILTIN_ACTIVITIES: ActivityInfo[] = [
   { key: 'study', label: 'درس', icon: 'book', color: '#5B5BD6', free: true },
   { key: 'deep_work', label: 'کار عمیق', icon: 'work', color: '#3B82F6', free: true },
-  { key: 'sleep', label: 'خواب', icon: 'moon', color: '#6366F1', free: true },
+  { key: 'sleep', label: 'خواب', icon: 'moon', color: '#6366F1', free: false },
   { key: 'meal', label: 'غذا', icon: 'meal', color: '#F97316', free: false },
   { key: 'rest', label: 'استراحت بدون گوشی', icon: 'coffee', color: '#10B981', free: false },
   { key: 'exercise', label: 'ورزش', icon: 'fitness', color: '#EF4444', free: false },

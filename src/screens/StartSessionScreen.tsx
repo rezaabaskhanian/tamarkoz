@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { useDataQuery, usePaywall } from '../app/hooks';
 import { useNav, type RootStackParamList } from '../app/RootNavigator';
 import { AppText } from '../components/AppText';
+import { Icon } from '../components/Icon';
 import { NumberInput } from '../components/Pickers';
 import { ActivityPicker } from '../components/ActivityPicker';
 import { Screen } from '../components/Screen';
@@ -27,6 +28,7 @@ import {
 import {
   DURATION_PRESETS,
   FREE_BLOCKED_APPS_LIMIT,
+  FREE_MAX_SESSION_MINUTES,
   MAX_SESSION_MINUTES,
   MIN_SESSION_MINUTES,
   STRICT_MAX_MINUTES,
@@ -64,12 +66,11 @@ export function StartSessionScreen() {
     refreshActive,
   } = useApp();
 
-  const [minutes, setMinutes] = useState<number | null>(
-    Number(settings.last_duration) || 45,
-  );
-  const [custom, setCustom] = useState(
-    !DURATION_PRESETS.includes(Number(settings.last_duration) || 45),
-  );
+  const defaultMinutes = isPremium
+    ? Number(settings.last_duration) || 45
+    : Math.min(Number(settings.last_duration) || FREE_MAX_SESSION_MINUTES, FREE_MAX_SESSION_MINUTES);
+  const [minutes, setMinutes] = useState<number | null>(defaultMinutes);
+  const [custom, setCustom] = useState(!DURATION_PRESETS.includes(defaultMinutes));
   const route = useRoute<RouteProp<RootStackParamList, 'StartSession'>>();
   const [subjectId, setSubjectId] = useState<number | null>(() => {
     if (
@@ -101,6 +102,7 @@ export function StartSessionScreen() {
   // Offline session: browsers and AI apps are locked too (look things up in a later, online session).
   const [offline, setOffline] = useState(false);
   const [onlineApps, setOnlineApps] = useState<string[] | null>(null);
+  const [advanced, setAdvanced] = useState(false);
   const durationTouched = useRef(false);
 
   // The first study session of the day sets the tone: suggest 90 unbroken minutes.
@@ -113,7 +115,7 @@ export function StartSessionScreen() {
   useEffect(() => {
     if (firstOfDay && activity === 'study' && !durationTouched.current) {
       setCustom(false);
-      setMinutes(90);
+      setMinutes(isPremium ? 90 : FREE_MAX_SESSION_MINUTES);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firstOfDay]);
@@ -148,24 +150,29 @@ export function StartSessionScreen() {
     : Math.min(blockedApps.length, FREE_BLOCKED_APPS_LIMIT);
   const strictMax = isStudy ? STRICT_MAX_MINUTES : strictMaxFor(activity);
   // Sleep may run up to 9 hours in both modes; everything else keeps the usual limits.
-  const maxMinutes =
+  const baseMax =
     mode === 'strict' ? strictMax : Math.max(MAX_SESSION_MINUTES, strictMax);
+  const maxMinutes = isPremium ? baseMax : Math.min(baseMax, FREE_MAX_SESSION_MINUTES);
 
   const chooseActivity = (key: string, label: string) => {
+    if (!activityInfo(key).free && !isPremium) {
+      paywall('settings');
+      return;
+    }
     durationTouched.current = key !== 'study';
     setActivity(key);
     setActivityName(label);
     const p = key === 'study' ? DURATION_PRESETS : durationPresets(key);
     setCustom(false);
-    setMinutes(
+    const raw =
       key === 'sleep'
         ? 480
         : key === 'study'
         ? firstOfDay
           ? 90
           : Number(settings.last_duration) || 45
-        : p[1] ?? p[0],
-    );
+        : p[1] ?? p[0];
+    setMinutes(isPremium ? raw : Math.min(raw, FREE_MAX_SESSION_MINUTES));
     if (key !== 'study') setPomodoro(false);
     if (key !== 'study' && key !== 'deep_work') setOffline(false);
   };
@@ -306,9 +313,13 @@ export function StartSessionScreen() {
               }
               label={m >= 120 && m % 60 === 0 ? 'ساعت' : 'دقیقه'}
               selected={!custom && minutes === m}
-              disabled={m > maxMinutes}
+              disabled={mode === 'strict' && m > strictMax}
               tone={mode === 'strict' ? 'strict' : 'primary'}
               onPress={() => {
+                if (!isPremium && m > FREE_MAX_SESSION_MINUTES) {
+                  paywall('settings');
+                  return;
+                }
                 durationTouched.current = true;
                 setCustom(false);
                 setMinutes(m);
@@ -343,20 +354,6 @@ export function StartSessionScreen() {
             </AppText>
           </View>
         )}
-        {isStudy && firstOfDay && (
-          <Callout
-            tone="orange"
-            icon="flame"
-            text="اولین جلسه‌ی امروز است: ۶۰ تا ۹۰ دقیقه پشت میز بمان، حتی اگر سخت شد. این برد اول به ذهنت ثابت می‌کند که از پسش برمی‌آیی."
-          />
-        )}
-        {isStudy && !pomodoro && validMinutes && minutes! < 30 && (
-          <Callout
-            tone="warning"
-            icon="wave"
-            text="ذهن تازه بعد از ۲۰ تا ۲۵ دقیقه وارد تمرکز عمیق می‌شود؛ جلسه‌ی کوتاه درست همان لحظه قطعش می‌کند. برای درس، ۶۰ تا ۹۰ دقیقه بهتر جواب می‌دهد."
-          />
-        )}
         {mode === 'strict' && minutes != null && minutes > strictMax && (
           <AppText variant="caption" color={colors.danger}>
             سقف جلسه‌ی سخت {formatDurationFa(strictMax)} است.
@@ -390,133 +387,176 @@ export function StartSessionScreen() {
         </View>
       )}
 
-      {isStudy && (
-        <TopicPicker
-          subjectId={subjectId}
-          topic={topic}
-          onTopic={setTopic}
-          kind={kind}
-          onKind={setKind}
-        />
-      )}
-
-      <View style={st.section}>
-        <AppText weight="bold">سطح انضباط</AppText>
-        <View style={st.modes}>
-          <ModeCard
-            title="حالت عادی"
-            subtitle="امکان پایان زودهنگام"
-            icon="shield"
-            selected={mode === 'normal'}
-            onPress={() => chooseMode('normal')}
-          />
-          <ModeCard
-            title="حالت سخت"
-            subtitle="بدون دکمه‌ی پایان"
-            icon="lock"
-            strict
-            selected={mode === 'strict'}
-            onPress={() => chooseMode('strict')}
-            badge={!isPremium ? <PremiumBadge /> : undefined}
-          />
-        </View>
-        {mode === 'strict' && (
-          <Callout
-            tone="strict"
-            icon="lock"
-            text="در حالت سخت تا پایان زمان راه خروجی نیست؛ فقط روزی یک خروج اضطراری با ۶۰ ثانیه انتظار."
-          />
-        )}
-      </View>
-
-      {mode === 'normal' && isStudy && (
-        <Card tone="tint">
-          <ToggleItem
-            icon="hourglass"
-            title="تکنیک پومودورو"
-            subtitle="برای کارهای سبک خوب است؛ برای درس عمیق، جلسه‌ی پیوسته بهتر است"
-            value={pomodoro}
-            onChange={setPomodoro}
-          />
-          {pomodoro && (
-            <>
-              <Row>
-                <AppText variant="caption" muted style={st.rowLabel}>
-                  زمان مطالعه
-                </AppText>
-                {[25, 40, 50].map(w => (
-                  <Tile
-                    key={w}
-                    value={toFaDigits(w)}
-                    label="دقیقه"
-                    selected={work === w}
-                    onPress={() => setWork(w)}
-                  />
-                ))}
-              </Row>
-              <Row>
-                <AppText variant="caption" muted style={st.rowLabel}>
-                  زمان استراحت
-                </AppText>
-                {[5, 10, 15].map(b => (
-                  <Tile
-                    key={b}
-                    value={toFaDigits(b)}
-                    label="دقیقه"
-                    selected={brk === b}
-                    tone="strict"
-                    onPress={() => setBrk(b)}
-                  />
-                ))}
-              </Row>
-              <AppText variant="caption" muted>
-                مدت جلسه یعنی کل زمان مطالعه؛ استراحت‌ها به آن اضافه می‌شوند.
-              </AppText>
-            </>
-          )}
+      {enforcedApps === 0 && (
+        <Card tone="tint" onPress={() => nav.navigate('BlockedApps', { flow: 'settings' })}>
+          <Row gap={spacing.md}>
+            <IconBadge name="block" tone="danger" size={36} />
+            <View style={{ flex: 1 }}>
+              <AppText weight="bold">هیچ اپ ممنوعی انتخاب نشده</AppText>
+              <AppText variant="caption" muted>برای شروع دست‌کم یک اپ انتخاب کن</AppText>
+            </View>
+            <AppText weight="bold" variant="caption" color={colors.primary}>انتخاب</AppText>
+          </Row>
         </Card>
       )}
 
-      {(isStudy || activity === 'deep_work') && (
-        <Card tone="tint">
-          <ToggleItem
-            icon="cloudOff"
-            iconTone="cyan"
-            title="جلسه‌ی آفلاین"
-            subtitle={
-              offline
-                ? onlineApps == null
-                  ? 'در حال پیدا کردن مرورگرها…'
-                  : `${toFaDigits(onlineApps.length)} مرورگر و دستیار هوش مصنوعی هم قفل می‌شوند`
-                : 'مرورگر و هوش مصنوعی هم قفل شوند؛ جست‌وجوها را بنویس برای جلسه‌ی آنلاین'
-            }
-            value={offline}
-            onChange={toggleOffline}
-          />
-        </Card>
-      )}
-
-      <Card
-        tone="tint"
-        onPress={() => nav.navigate('BlockedApps', { flow: 'settings' })}
-      >
-        <Row gap={spacing.md}>
-          <IconBadge name="block" tone="danger" size={36} />
-          <View style={{ flex: 1 }}>
-            <AppText weight="bold">
-              {toFaDigits(enforcedApps)} اپ ممنوع فعال
-            </AppText>
+      <Card onPress={() => setAdvanced(a => !a)}>
+        <Row style={st.between}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <AppText weight="bold">تنظیمات بیشتر</AppText>
             <AppText variant="caption" muted numberOfLines={1}>
-              {enforcedApps === 0
-                ? 'برای شروع دست‌کم یک اپ انتخاب کن'
-                : appNames}
+              {mode === 'strict' ? 'حالت سخت' : 'حالت عادی'}
+              {topic ? ` · ${topic}` : ''}
+              {pomodoro ? ' · پومودورو' : ''}
+              {offline ? ' · آفلاین' : ''}
+              {` · ${toFaDigits(enforcedApps)} اپ ممنوع`}
             </AppText>
           </View>
-          <AppText weight="bold" variant="caption" color={colors.primary}>
-            ویرایش
-          </AppText>
+          <Icon name={advanced ? 'up' : 'down'} size={18} color={colors.textMuted} />
         </Row>
       </Card>
+
+      {advanced && (
+        <>
+          {isStudy && (
+            <TopicPicker
+              subjectId={subjectId}
+              topic={topic}
+              onTopic={setTopic}
+              kind={kind}
+              onKind={setKind}
+            />
+          )}
+
+          <View style={st.section}>
+            <AppText weight="bold">سطح انضباط</AppText>
+            <View style={st.modes}>
+              <ModeCard
+                title="حالت عادی"
+                subtitle="امکان پایان زودهنگام"
+                icon="shield"
+                selected={mode === 'normal'}
+                onPress={() => chooseMode('normal')}
+              />
+              <ModeCard
+                title="حالت سخت"
+                subtitle="بدون دکمه‌ی پایان"
+                icon="lock"
+                strict
+                selected={mode === 'strict'}
+                onPress={() => chooseMode('strict')}
+                badge={!isPremium ? <PremiumBadge /> : undefined}
+              />
+            </View>
+            {mode === 'strict' && (
+              <Callout
+                tone="strict"
+                icon="lock"
+                text="در حالت سخت تا پایان زمان راه خروجی نیست؛ فقط روزی یک خروج اضطراری با ۶۰ ثانیه انتظار."
+              />
+            )}
+          </View>
+
+          {mode === 'normal' && isStudy && (
+            <Card tone="tint">
+              <ToggleItem
+                icon="hourglass"
+                title="تکنیک پومودورو"
+                subtitle={
+                  isPremium
+                    ? 'برای کارهای سبک خوب است؛ برای درس عمیق، جلسه‌ی پیوسته بهتر است'
+                    : 'نسخه‌ی کامل · مطالعه و استراحت خودکار'
+                }
+                value={pomodoro}
+                onChange={on => {
+                  if (on && !isPremium) {
+                    paywall('settings');
+                    return;
+                  }
+                  setPomodoro(on);
+                }}
+              />
+              {pomodoro && (
+                <>
+                  <Row>
+                    <AppText variant="caption" muted style={st.rowLabel}>
+                      زمان مطالعه
+                    </AppText>
+                    {[25, 40, 50].map(w => (
+                      <Tile
+                        key={w}
+                        value={toFaDigits(w)}
+                        label="دقیقه"
+                        selected={work === w}
+                        onPress={() => setWork(w)}
+                      />
+                    ))}
+                  </Row>
+                  <Row>
+                    <AppText variant="caption" muted style={st.rowLabel}>
+                      زمان استراحت
+                    </AppText>
+                    {[5, 10, 15].map(b => (
+                      <Tile
+                        key={b}
+                        value={toFaDigits(b)}
+                        label="دقیقه"
+                        selected={brk === b}
+                        tone="strict"
+                        onPress={() => setBrk(b)}
+                      />
+                    ))}
+                  </Row>
+                  <AppText variant="caption" muted>
+                    مدت جلسه یعنی کل زمان مطالعه؛ استراحت‌ها به آن اضافه می‌شوند.
+                  </AppText>
+                </>
+              )}
+            </Card>
+          )}
+
+          {(isStudy || activity === 'deep_work') && (
+            <Card tone="tint">
+              <ToggleItem
+                icon="cloudOff"
+                iconTone="cyan"
+                title="جلسه‌ی آفلاین"
+                subtitle={
+                  offline
+                    ? onlineApps == null
+                      ? 'در حال پیدا کردن مرورگرها…'
+                      : `${toFaDigits(onlineApps.length)} مرورگر و دستیار هوش مصنوعی هم قفل می‌شوند`
+                    : 'مرورگر و هوش مصنوعی هم قفل شوند؛ جست‌وجوها را بنویس برای جلسه‌ی آنلاین'
+                }
+                value={offline}
+                onChange={toggleOffline}
+              />
+            </Card>
+          )}
+
+          {enforcedApps > 0 && (
+            <Card
+              tone="tint"
+              onPress={() => nav.navigate('BlockedApps', { flow: 'settings' })}
+            >
+              <Row gap={spacing.md}>
+                <IconBadge name="block" tone="danger" size={36} />
+                <View style={{ flex: 1 }}>
+                  <AppText weight="bold">
+                    {toFaDigits(enforcedApps)} اپ ممنوع فعال
+                  </AppText>
+                  <AppText variant="caption" muted numberOfLines={1}>
+                    {appNames}
+                  </AppText>
+                </View>
+                <AppText weight="bold" variant="caption" color={colors.primary}>
+                  ویرایش
+                </AppText>
+              </Row>
+            </Card>
+          )}
+        </>
+      )}
     </Screen>
   );
 }

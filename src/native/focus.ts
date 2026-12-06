@@ -142,6 +142,7 @@ export type NativeConfig = {
   todayMinutes: number;
   darkTheme: boolean;
   motivation: string;
+  generalMode?: boolean;
 };
 
 const parse = <T>(s: string): T | null => (s ? (JSON.parse(s) as T) : null);

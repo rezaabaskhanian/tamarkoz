@@ -6,6 +6,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { JalaliDatePicker } from '../components/Pickers';
 import { Screen } from '../components/Screen';
 import { Button, Callout, Card, IconBadge, Pill, Row, Stepper } from '../components/ui';
+import { TRIAL_DAYS } from '../config';
 import { seedSubjects, type Field } from '../db/subjects';
 import { useApp } from '../state/AppContext';
 import { makeStyles, radius, spacing, useTheme } from '../theme';
@@ -63,7 +64,7 @@ const FIELD_CARDS: { id: Field; letter: string; title: string; hint: string }[] 
 
 export function OnboardingScreen() {
   const nav = useNav();
-  const { setSetting, reloadSubjects } = useApp();
+  const { setSettingsBatch, reloadSubjects } = useApp();
   const { colors } = useTheme();
   const s = useStyles();
   const [step, setStep] = useState(0);
@@ -78,70 +79,74 @@ export function OnboardingScreen() {
   const totalSetupSteps = isGeneral ? 2 : 4;
 
   const finish = async () => {
-    if (!userMode) return;
+    if (!userMode || busy) return;
     if (userMode === 'konkur' && !field) return;
     setBusy(true);
-    await setSetting('user_mode', userMode);
-    await setSetting('daily_goal_minutes', String(goal));
-    if (userMode === 'konkur' && field) {
-      await setSetting('field', field);
-      await setSetting('exam_countdown_hidden', '0');
-      if (exam) await setSetting('exam_date', String(exam));
-      await seedSubjects(field);
-    } else {
-      await setSetting('field', '');
-      await setSetting('exam_date', '');
-      await setSetting('exam_countdown_hidden', '1');
+    try {
+      if (userMode === 'konkur' && field) {
+        await Promise.all([
+          setSettingsBatch({
+            user_mode: 'konkur',
+            daily_goal_minutes: String(goal),
+            field,
+            exam_countdown_hidden: '0',
+            exam_date: exam ? String(exam) : '',
+          }),
+          seedSubjects(field),
+        ]);
+        await reloadSubjects();
+      } else {
+        await setSettingsBatch({
+          user_mode: 'general',
+          daily_goal_minutes: String(goal),
+          field: '',
+          exam_date: '',
+          exam_countdown_hidden: '1',
+        });
+      }
+      nav.navigate('Permissions', { flow: 'onboarding' });
+    } finally {
+      setBusy(false);
     }
-    await reloadSubjects();
-    setBusy(false);
-    nav.navigate('Permissions', { flow: 'onboarding' });
   };
 
-  const progress = (current: number, total: number) => (
-    <Row gap={6}>
-      {Array.from({ length: total }, (_, i) => (
-        <View key={i} style={[s.dash, i <= current && { backgroundColor: colors.primary }, i === current && s.dashActive]} />
-      ))}
-    </Row>
-  );
-
-  if (step < INTRO.length) {
-    const it = INTRO[step];
+  if (step === 0) {
     return (
       <Screen
         scroll={false}
         footer={
           <Button
-            title={step === INTRO.length - 1 ? 'شروع مسیر تمرکز' : 'بعدی'}
+            title="شروع راه‌اندازی"
             size="lg"
-            onPress={() => setStep(step + 1)}
+            onPress={() => setStep(1)}
           />
         }
       >
-        <Row style={{ justifyContent: 'space-between' }}>
-          {progress(step, INTRO.length)}
-          <Pressable onPress={() => setStep(INTRO.length)} hitSlop={12}>
-            <AppText muted>رد شدن</AppText>
-          </Pressable>
-        </Row>
         <View style={s.intro}>
           <View style={s.heroIcon}>
-            <Icon name={it.icon} size={56} color={colors.primary} />
+            <Icon name="lock" size={52} color={colors.primary} />
           </View>
-          <Pill label={it.tag} tone="primary" />
+          <Pill label={`${toFaDigits(TRIAL_DAYS)} روز همه‌ی امکانات رایگان`} tone="primary" />
           <AppText variant="title" style={s.headline}>
-            {it.title}
+            تمرکز عمیق، بدون حواس‌پرتی
           </AppText>
-          <AppText muted style={{ fontSize: 16, lineHeight: 28 }}>
-            {it.text}
-          </AppText>
+          <View style={{ gap: spacing.sm + 4, marginTop: spacing.xs }}>
+            {INTRO.map(it => (
+              <Row key={it.title} gap={spacing.md} style={{ alignItems: 'center' }}>
+                <IconBadge name={it.icon} size={40} tone="primary" />
+                <View style={{ flex: 1 }}>
+                  <AppText weight="bold">{it.title}</AppText>
+                  <AppText variant="caption" muted>{it.text}</AppText>
+                </View>
+              </Row>
+            ))}
+          </View>
         </View>
       </Screen>
     );
   }
 
-  const setup = step - INTRO.length; // 0 mode; konkur: 1 field, 2 exam, 3 goal; general: 1 goal
+  const setup = step - 1; // 0 mode; konkur: 1 field, 2 exam, 3 goal; general: 1 goal
   const header = (
     <Row style={{ justifyContent: 'space-between' }}>
       <Pill label={`گام ${toFaDigits(setup + 1)} از ${toFaDigits(totalSetupSteps)}`} tone="primary" dot={colors.primary} />
@@ -155,7 +160,21 @@ export function OnboardingScreen() {
 
   if (setup === 0) {
     return (
-      <Screen footer={<Button title="بعدی" size="lg" disabled={!userMode} onPress={() => setStep(step + 1)} />}>
+      <Screen
+        key="setup-mode"
+        scroll={false}
+        footer={
+          <Button
+            title="بعدی"
+            size="lg"
+            style={!userMode ? { opacity: 0.45 } : undefined}
+            onPress={() => {
+              if (!userMode) return;
+              setStep(prev => prev + 1);
+            }}
+          />
+        }
+      >
         {header}
         <AppText variant="title" style={s.headline}>
           برای چه هدفی از تمرکز استفاده می‌کنی؟
@@ -280,7 +299,7 @@ export function OnboardingScreen() {
   }
 
   return (
-    <Screen footer={<Button title="ادامه و تنظیم دسترسی‌ها" size="lg" loading={busy} onPress={finish} />}>
+    <Screen key="setup-goal" footer={<Button title="ادامه و تنظیم دسترسی‌ها" size="lg" loading={busy} onPress={finish} />}>
       {header}
       <AppText variant="title" style={s.headline}>
         {isGeneral ? 'روزانه چند ساعت تمرکز می‌خواهی؟' : 'روزانه چند ساعت مطالعه می‌خواهی؟'}
@@ -330,7 +349,7 @@ const useStyles = makeStyles(c => ({
     borderColor: c.border,
     padding: spacing.md,
     gap: 6,
-    boxShadow: c.shadow,
+    elevation: 1,
   },
   modeCard: {
     backgroundColor: c.surface,
@@ -338,7 +357,7 @@ const useStyles = makeStyles(c => ({
     borderWidth: 2,
     borderColor: c.border,
     padding: spacing.md,
-    boxShadow: c.shadow,
+    elevation: 1,
   },
   fieldCardOn: { borderColor: c.primaryDeep, backgroundColor: c.surfaceAlt },
   letter: {

@@ -5,7 +5,7 @@ import { AppText } from '../components/AppText';
 import { type IconName } from '../components/Icon';
 import { Screen } from '../components/Screen';
 import { Button, Card, IconBadge, Row } from '../components/ui';
-import { PLANS, TRIAL_DAYS } from '../config';
+import { FREE_BLOCKED_APPS_LIMIT, FREE_MAX_SESSION_MINUTES, PLANS, TRIAL_DAYS } from '../config';
 import { billing, billingErrorMessage, type Sku } from '../native/billing';
 import { daysLeft } from '../services/entitlement';
 import { buy, PLAN_IDS, restorePurchases } from '../services/purchases';
@@ -18,10 +18,10 @@ import { showAlert } from '../components/Dialog';
 const FEATURE_TONES = ['strict', 'cyan', 'primary', 'pink', 'orange', 'warning'] as const;
 
 const FEATURES: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'lock', title: 'حالت سخت', text: 'بدون دکمه‌ی پایان؛ فقط روزی یک خروج اضطراری' },
-  { icon: 'calendar', title: 'برنامه‌ی هفتگی با قفل خودکار', text: 'سر ساعت، حتی وقتی اپ بسته است' },
+  { icon: 'lock', title: 'حالت سخت و جلسه‌های طولانی', text: `بالای ${toFaDigits(FREE_MAX_SESSION_MINUTES)} دقیقه، پومودورو، جلسه‌ی آفلاین و خروج اضطراری محدود` },
+  { icon: 'add', title: 'قفل اپ‌های بیشتر', text: `بیشتر از ${toFaDigits(FREE_BLOCKED_APPS_LIMIT)} اپ ممنوع و حالت‌های خواب/ورزش/دلخواه` },
+  { icon: 'calendar', title: 'برنامه‌ی هفتگی و ماراتن', text: 'شروع خودکار سر ساعت، حتی وقتی اپ بسته است' },
   { icon: 'chart', title: 'گزارش هفتگی و ماهانه', text: 'نمودار روزها، سهم درس‌ها، و فایل PDF برای مشاور' },
-  { icon: 'add', title: 'قفل اپ‌های بیشتر', text: `بیشتر از ${toFaDigits(3)} اپ ممنوع` },
   { icon: 'home', title: 'ویجت صفحه‌ی اصلی', text: 'شمارش معکوس و ساعت امروز روی صفحه‌ی گوشی' },
   { icon: 'warning', title: 'محافظت در برابر حذف اپ', text: 'در حالت سخت، حذف اپ سخت‌تر می‌شود' },
 ];

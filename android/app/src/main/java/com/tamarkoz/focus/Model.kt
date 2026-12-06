@@ -170,6 +170,7 @@ class FocusConfig(val raw: JSONObject) {
   val darkTheme = raw.optBoolean("darkTheme", false)
   /** «چرا درس می‌خوانم؟» — the user's own reason, shown on the lock screen. */
   val motivation: String = raw.optString("motivation", "")
+  val generalMode: Boolean = raw.optBoolean("generalMode", false)
 
   val blocks: List<ScheduleBlock> =
     raw.optJSONArray("blocks")?.let { arr ->

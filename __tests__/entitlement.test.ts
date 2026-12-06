@@ -1,3 +1,4 @@
+import { TRIAL_DAYS } from '../src/config';
 import { access, daysLeft, purchaseExpiry, trialEnd } from '../src/services/entitlement';
 
 const DAY = 86_400_000;
@@ -9,12 +10,12 @@ test('plan durations', () => {
   expect(purchaseExpiry('unknown', t0)).toBe(0);
 });
 
-test('7-day trial from install', () => {
+test('trial from install', () => {
   const end = trialEnd(t0);
-  expect(end).toBe(t0 + 7 * DAY);
-  expect(access(0, end, t0 + 3 * DAY)).toMatchObject({ premium: true, source: 'trial' });
-  expect(daysLeft(end, t0 + 3 * DAY)).toBe(4);
-  expect(access(0, end, t0 + 8 * DAY)).toMatchObject({ premium: false, source: 'none' });
+  expect(end).toBe(t0 + TRIAL_DAYS * DAY);
+  expect(access(0, end, t0 + DAY)).toMatchObject({ premium: true, source: 'trial' });
+  expect(daysLeft(end, t0 + DAY)).toBe(TRIAL_DAYS - 1);
+  expect(access(0, end, t0 + (TRIAL_DAYS + 1) * DAY)).toMatchObject({ premium: false, source: 'none' });
 });
 
 test('a purchase overrides the trial', () => {

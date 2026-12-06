@@ -14,7 +14,7 @@ import { listBlockedApps, type BlockedApp } from '../db/blockedApps';
 import { listEntitlements, premiumUntil, type Entitlement } from '../db/entitlement';
 import { deleteExpiredBlocks, listBlocks } from '../db/schedule';
 import { importFinished } from '../db/sessions';
-import { loadSettings, saveSetting, SETTING_DEFAULTS, type SettingKey, type Settings } from '../db/settings';
+import { loadSettings, saveSetting, saveSettings, SETTING_DEFAULTS, type SettingKey, type Settings } from '../db/settings';
 import { listSubjects, type Subject } from '../db/subjects';
 import {
   focus,
@@ -45,6 +45,7 @@ type AppCtx = {
   justEnded: FinishedSession | null;
   clearJustEnded: () => void;
   setSetting: (key: SettingKey, value: string) => Promise<void>;
+  setSettingsBatch: (patch: Partial<Settings>) => Promise<void>;
   reloadSubjects: () => Promise<void>;
   reloadBlockedApps: () => Promise<void>;
   reloadEntitlements: () => Promise<void>;
@@ -111,6 +112,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setSetting = useCallback(async (key: SettingKey, value: string) => {
     await saveSetting(key, value);
     setSettings(s => ({ ...s, [key]: value }));
+  }, []);
+
+  const setSettingsBatch = useCallback(async (patch: Partial<Settings>) => {
+    await saveSettings(patch);
+    setSettings(s => ({ ...s, ...patch }));
   }, []);
 
   /** Copies sessions finished natively (possibly while the app was closed) into SQLite. */
@@ -238,6 +244,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           todayMinutes: Math.floor(today.total / 60),
           darkTheme: settings.theme === 'dark',
           motivation: settings.motivation.trim(),
+          generalMode: settings.user_mode === 'general',
         });
       } catch {
         // retried on the next change
@@ -261,6 +268,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       justEnded,
       clearJustEnded: () => setJustEnded(null),
       setSetting,
+      setSettingsBatch,
       reloadSubjects,
       reloadBlockedApps,
       reloadEntitlements,
@@ -284,6 +292,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dataVersion,
       justEnded,
       setSetting,
+      setSettingsBatch,
       reloadSubjects,
       reloadBlockedApps,
       reloadEntitlements,

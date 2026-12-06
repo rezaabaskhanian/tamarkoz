@@ -32,6 +32,7 @@ class FocusService : Service() {
   private var lastPhase = ""
   private var lastState = ""
   private var lockedPkg: String? = null
+  private val tempUnlocked = mutableMapOf<String, Long>()
 
   private val screenReceiver =
     object : BroadcastReceiver() {
@@ -50,7 +51,11 @@ class FocusService : Service() {
     super.onCreate()
     Notifications.ensureChannels(this)
     detector = ForegroundDetector(this)
-    overlay = LockOverlay(this)
+    overlay =
+      LockOverlay(this) { pkg ->
+        tempUnlocked[pkg] = SystemClock.elapsedRealtime() + 5 * 60_000L
+        lockedPkg = null
+      }
     screenOn = (getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
     val filter =
       IntentFilter().apply {
@@ -78,6 +83,7 @@ class FocusService : Service() {
   private fun step() {
     val s = SessionEngine.tick(this)
     if (s == null) {
+      tempUnlocked.clear()
       overlay.hide()
       stopSelf()
       return
@@ -99,9 +105,11 @@ class FocusService : Service() {
         neverComputedAt = now
       }
       val fg = detector.poll()
+      val tempOpen = fg != null && (tempUnlocked[fg] ?: 0L) > now
       val shouldLock =
         fg != null &&
           !s.isBreak &&
+          !tempOpen &&
           fg !in never &&
           (fg in s.blocked || (s.blockSystemSettings && fg in NeverBlock.SYSTEM_SETTINGS))
       if (shouldLock) {
@@ -109,7 +117,7 @@ class FocusService : Service() {
           lockedPkg = fg
           SessionEngine.recordAttempt(this)
         }
-        overlay.show(s, InstalledApps.label(this, fg!!))
+        overlay.show(s, fg!!, InstalledApps.label(this, fg))
       } else {
         lockedPkg = null
         overlay.hide()

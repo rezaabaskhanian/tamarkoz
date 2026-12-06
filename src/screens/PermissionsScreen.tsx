@@ -117,7 +117,9 @@ export function PermissionsScreen() {
   };
 
   const ok = hasRequiredPermissions(permissions);
-  const steps = permissions ? STEPS.filter(st => !st.visible || st.visible(permissions)) : [];
+  const steps = permissions
+    ? STEPS.filter(st => (flow === 'onboarding' ? st.level === 'required' : !st.visible || st.visible(permissions)))
+    : [];
 
   const footer =
     flow === 'onboarding' ? (

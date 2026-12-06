@@ -3,13 +3,13 @@ import { Pressable, View } from 'react-native';
 import { useDataQuery, useLiveSession, useNow, usePaywall } from '../app/hooks';
 import { useNav } from '../app/RootNavigator';
 import { AppText } from '../components/AppText';
-import { ProgressRing, SubjectBars } from '../components/Charts';
+import { ProgressRing } from '../components/Charts';
 import { Icon, type IconName } from '../components/Icon';
 import { Celebration } from '../components/Celebration';
 import { MotivationCard } from '../components/Motivation';
 import { JalaliDatePicker } from '../components/Pickers';
 import { Screen } from '../components/Screen';
-import { Banner, Button, Card, CardTitle, IconBadge, Pill, Row, type Tone } from '../components/ui';
+import { Banner, Button, Card, IconBadge, Pill, Row, type Tone } from '../components/ui';
 import { listBlocks } from '../db/schedule';
 import { FIELDS } from '../db/subjects';
 import { focus } from '../native/focus';
@@ -103,7 +103,7 @@ export function HomeScreen() {
 
       {!isGeneral && <Countdown now={now} />}
 
-      <MotivationCard />
+      {settings.motivation.trim().length > 0 && <MotivationCard />}
 
       <View style={s.tiles}>
         <View style={[s.tile, { backgroundColor: colors.primarySoft }]}>
@@ -187,18 +187,6 @@ export function HomeScreen() {
           </Pressable>
         ))}
       </View>
-
-      {today && today.subjects.length > 0 && (
-        <Card>
-          <CardTitle
-            title="سهم درس‌های امروز"
-            icon="book"
-            tone="pink"
-            right={<Pill label={`${toFaDigits(today.subjects.length)} درس`} />}
-          />
-          <SubjectBars items={today.subjects} />
-        </Card>
-      )}
 
       {upcoming && (
         <Card onPress={() => nav.navigate('Tabs', { screen: 'Schedule' })}>

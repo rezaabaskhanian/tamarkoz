@@ -28,7 +28,10 @@ import com.tamarkoz.R
  * «برگرد سر درس» and — normal mode only — «پایان زودهنگام جلسه».
  * No ads and no purchase buttons. Back and «برگرد سر درس» both go to the home screen.
  */
-class LockOverlay(private val ctx: Context) {
+class LockOverlay(
+  private val ctx: Context,
+  private val onTempUnlock: (String) -> Unit = {},
+) {
   private val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
   private var root: View? = null
   private lateinit var titleView: TextView
@@ -36,14 +39,18 @@ class LockOverlay(private val ctx: Context) {
   private lateinit var timeView: TextView
   private lateinit var ring: RingView
   private lateinit var attemptsView: TextView
+  private lateinit var tempUnlockLink: TextView
   private lateinit var endLink: TextView
+  private var currentPkg: String? = null
   private var quote = Fa.QUOTES.random()
   private var motivation = ""
 
-  fun show(s: ActiveSession, appLabel: String) {
+  fun show(s: ActiveSession, appPkg: String, appLabel: String) {
+    currentPkg = appPkg
     if (root == null) {
-      quote = Fa.QUOTES.random()
-      motivation = FocusStore(ctx).config().motivation.trim()
+      val cfg = FocusStore(ctx).config()
+      quote = (if (cfg.generalMode) Fa.GENERAL_QUOTES else Fa.QUOTES).random()
+      motivation = cfg.motivation.trim()
       val view = build()
       val params =
         WindowManager.LayoutParams(
@@ -72,8 +79,10 @@ class LockOverlay(private val ctx: Context) {
     } else {
       attemptsView.visibility = View.GONE
     }
-    // Strict mode has no way to end the session from the lock screen.
-    endLink.visibility = if (s.isStrict) View.GONE else View.VISIBLE
+    // Strict mode has no way to end or temporarily unlock from the lock screen.
+    val normalVis = if (s.isStrict) View.GONE else View.VISIBLE
+    tempUnlockLink.visibility = normalVis
+    endLink.visibility = normalVis
   }
 
   fun hide() {
@@ -235,6 +244,20 @@ class LockOverlay(private val ctx: Context) {
         setOnClickListener { goHome() }
       }
 
+    tempUnlockLink =
+      text(14f, white, true).apply {
+        text = "فقط ۵ دقیقه باز کن"
+        background = rounded(glass, 24f)
+        val h = dp(20f).toInt()
+        val v = dp(10f).toInt()
+        setPadding(h, v, h, v)
+        isClickable = true
+        setOnClickListener {
+          currentPkg?.let { pkg -> onTempUnlock(pkg) }
+          hide()
+        }
+      }
+
     endLink =
       text(13f, muted).apply {
         text = "پایان زودهنگام جلسه"
@@ -256,7 +279,8 @@ class LockOverlay(private val ctx: Context) {
     col.addView(attemptsView, lp(match, wrap, 10f))
     col.addView(spacer())
     col.addView(button, lp(match, wrap, 24f))
-    col.addView(endLink, lp(wrap, wrap, 4f))
+    col.addView(tempUnlockLink, lp(wrap, wrap, 10f))
+    col.addView(endLink, lp(wrap, wrap, 2f))
 
     // Scrollable so small screens and large font sizes still reach the button; on tall
     // screens fillViewport stretches the column and the spacers center the middle block.
